@@ -1,0 +1,716 @@
+```html
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Exam Guard — Google Forms</title>
+  <!-- Memuat Tailwind CSS untuk tata letak responsif dan modern -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Memuat Font Inter -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    * {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* Animasi layar berkedip merah saat pelanggaran terjadi */
+    @keyframes stroboAlarm {
+      0% { background-color: #7f1d1d; }
+      50% { background-color: #dc2626; }
+      100% { background-color: #991b1b; }
+    }
+
+    .alarm-active-bg {
+      animation: stroboAlarm 0.35s infinite alternate;
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 h-screen flex flex-col overflow-hidden select-none">
+
+  <!-- =======================================================================
+       1. LAYAR PENGATURAN AWAL (INPUT LINK GOOGLE FORMS)
+       ======================================================================= -->
+  <main id="setupScreen" class="flex-1 flex items-center justify-center p-4 sm:p-6 overflow-y-auto">
+    <div class="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-6 sm:p-8 shadow-2xl">
+      <!-- Ikon Perisai -->
+      <div class="w-12 h-12 rounded-xl bg-sky-500/10 border border-sky-500/30 flex items-center justify-center mx-auto mb-4 text-sky-400">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+        </svg>
+      </div>
+
+      <h1 class="text-xl sm:text-2xl font-bold text-center text-sky-400 mb-2">
+        Exam Guard — Google Forms
+      </h1>
+      <p class="text-xs sm:text-sm text-slate-400 text-center leading-relaxed mb-6">
+        Tempel link Google Forms ujian di bawah ini. Saat ujian dimulai, berpindah tab, menarik notifikasi, atau keluar halaman akan membunyikan alarm keras di HP.
+      </p>
+
+      <!-- Kotak Pesan Pengganti alert() -->
+      <div id="setupMessage" class="hidden mb-4 p-3 rounded-xl text-xs font-medium bg-red-500/15 border border-red-500/40 text-red-300 text-center"></div>
+
+      <div class="space-y-4">
+        <div>
+          <label for="formUrlInput" class="block text-xs font-semibold text-slate-300 mb-1.5">
+            Tautan Google Forms
+          </label>
+          <input
+            type="url"
+            id="formUrlInput"
+            placeholder="https://docs.google.com/forms/d/e/.../viewform"
+            class="w-full px-3.5 py-3 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-sky-500 transition"
+            required
+          />
+        </div>
+
+        <!-- Input Manual Tanggal Ujian -->
+        <div>
+          <label for="examDateInput" class="block text-xs font-semibold text-slate-300 mb-1.5">
+            Tanggal Ujian
+          </label>
+          <input
+            type="date"
+            id="examDateInput"
+            class="w-full px-3.5 py-3 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:border-sky-500 transition [color-scheme:dark]"
+            required
+          />
+        </div>
+
+        <!-- Pilihan Metode Waktu: Durasi Menit atau Jam Selesai -->
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="durationInput" class="block text-xs font-semibold text-slate-300 mb-1.5">
+              Durasi (Menit)
+            </label>
+            <input
+              type="number"
+              id="durationInput"
+              min="1"
+              max="300"
+              value="60"
+              placeholder="Contoh: 60"
+              class="w-full px-3.5 py-3 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-sky-500 transition"
+            />
+          </div>
+
+          <div>
+            <label for="endTimeInput" class="block text-xs font-semibold text-slate-300 mb-1.5">
+              Atau Jam Selesai
+            </label>
+            <input
+              type="time"
+              id="endTimeInput"
+              class="w-full px-3.5 py-3 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:border-sky-500 transition [color-scheme:dark]"
+            />
+          </div>
+        </div>
+        <p class="text-[11px] text-slate-400 -mt-2">
+          *Isi <b>Jam Selesai</b> jika ingin ujian otomatis berhenti pada jam tertentu, atau gunakan <b>Durasi (Menit)</b>.
+        </p>
+
+        <button
+          id="btnStartExam"
+          class="w-full py-3.5 px-4 rounded-xl bg-sky-600 hover:bg-sky-500 active:bg-sky-700 text-white font-bold text-sm shadow-lg shadow-sky-900/40 transition cursor-pointer"
+        >
+          Mulai Ujian & Aktifkan Alarm
+        </button>
+      </div>
+
+      <!-- Catatan Singkat -->
+      <div class="mt-6 pt-4 border-t border-slate-800/80 text-[11px] text-slate-500 space-y-1">
+        <p>• Pastikan volume media pada HP dalam keadaan aktif.</p>
+        <p>• Untuk keluar setelah selesai mengerjakan, tekan tombol <b>Selesai</b> di pojok kanan atas dan masukkan PIN Pengawas.</p>
+      </div>
+    </div>
+  </main>
+
+  <!-- =======================================================================
+       2. LAYAR UJIAN (IFRAME GOOGLE FORMS + BAR STATUS)
+       ======================================================================= -->
+  <section id="examScreen" class="hidden flex-col h-screen w-full">
+    <header class="bg-slate-900 px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 shrink-0">
+      <div class="flex items-center gap-2">
+        <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+        <span class="text-xs font-bold tracking-wide text-emerald-400">TERKUNCI</span>
+        <span id="examDateBadge" class="hidden md:inline-block text-[11px] text-slate-400 border-l border-slate-700 pl-2"></span>
+      </div>
+      <div class="flex items-center gap-1.5 sm:gap-2.5">
+        <!-- Hitung Mundur Waktu -->
+        <span id="timerDisplay" class="text-xs font-mono font-bold px-2 py-1 rounded-lg bg-sky-500/15 text-sky-300 border border-sky-500/30">
+          00:00:00
+        </span>
+        <span id="violationText" class="text-xs font-bold px-2 py-1 rounded-lg bg-red-500/15 text-red-400 border border-red-500/30">
+          Pelanggaran: 0
+        </span>
+        <!-- Tombol Keluar Resmi (Memerlukan PIN Pengawas) -->
+        <button
+          id="btnOpenExitModal"
+          class="text-xs font-bold px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 active:bg-slate-600 text-slate-200 border border-slate-600 transition cursor-pointer"
+          title="Keluar dari mode ujian"
+        >
+          Selesai
+        </button>
+      </div>
+    </header>
+
+    <!-- Frame Google Forms (tanpa allow-popups agar tidak bisa buka tab baru) -->
+    <div class="flex-1 w-full bg-white relative">
+      <iframe
+        id="gformFrame"
+        src="about:blank"
+        class="w-full h-full border-0 block"
+        sandbox="allow-scripts allow-forms allow-same-origin"
+        title="Halaman Ujian Google Forms"
+      ></iframe>
+    </div>
+  </section>
+
+  <!-- =======================================================================
+       3. MODAL KONFIRMASI KELUAR UJIAN (DENGAN PIN PENGAWAS)
+       ======================================================================= -->
+  <div id="exitModal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex-col items-center justify-center p-6 text-center">
+    <div class="w-full max-w-sm bg-slate-900 border border-slate-700 rounded-2xl p-6 shadow-2xl">
+      <div class="w-12 h-12 rounded-full bg-sky-500/15 border border-sky-500/30 flex items-center justify-center mx-auto mb-3 text-sky-400">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+        </svg>
+      </div>
+
+      <h3 class="text-lg font-bold text-white mb-1.5">Akhiri & Keluar Ujian?</h3>
+      <p class="text-xs text-slate-400 leading-relaxed mb-4">
+        Pastikan Anda sudah menekan tombol <b>Kirim (Submit)</b> di Google Forms. Masukkan PIN Pengawas untuk keluar tanpa membunyikan alarm.
+      </p>
+
+      <div id="exitPinError" class="hidden mb-3 p-2 rounded-lg bg-red-500/20 border border-red-500/40 text-xs font-semibold text-red-300">
+        PIN Pengawas salah!
+      </div>
+
+      <div class="space-y-2.5">
+        <input
+          type="password"
+          id="exitPinInput"
+          placeholder="Masukkan PIN Pengawas"
+          inputmode="numeric"
+          class="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-700 text-white text-center text-base tracking-widest focus:outline-none focus:border-sky-400"
+        />
+        <div class="grid grid-cols-2 gap-2.5 pt-1">
+          <button
+            id="btnCancelExit"
+            class="py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold text-xs transition cursor-pointer"
+          >
+            Batal
+          </button>
+          <button
+            id="btnConfirmExit"
+            class="py-2.5 px-4 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs shadow-lg transition cursor-pointer"
+          >
+            Keluar Ujian
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =======================================================================
+       4. LAYAR PERINGATAN ALARM PELANGGARAN
+       ======================================================================= -->
+  <div id="alarmOverlay" class="hidden fixed inset-0 z-50 alarm-active-bg flex-col items-center justify-center p-6 text-center">
+    <div class="w-full max-w-sm bg-slate-950/90 backdrop-blur-md border-2 border-red-400 rounded-2xl p-6 shadow-2xl">
+      <div class="w-14 h-14 rounded-full bg-red-500/20 border border-red-400 flex items-center justify-center mx-auto mb-3 text-red-300">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-8 h-8 animate-bounce" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+        </svg>
+      </div>
+
+      <h2 class="text-xl sm:text-2xl font-extrabold text-white tracking-tight mb-2">
+        PELANGGARAN TERDETEKSI!
+      </h2>
+      <p id="alarmMsg" class="text-xs sm:text-sm text-red-100 leading-relaxed mb-5">
+        Anda terdeteksi meninggalkan halaman Google Forms atau membuka tab/aplikasi lain.
+      </p>
+
+      <!-- Kotak Pesan Kesalahan PIN -->
+      <div id="pinErrorMsg" class="hidden mb-3 p-2 rounded-lg bg-red-600/40 border border-red-300 text-xs font-semibold text-white">
+        PIN Pengawas salah! Alarm tetap menyala.
+      </div>
+
+      <div class="space-y-2.5">
+        <input
+          type="password"
+          id="pinInput"
+          placeholder="Masukkan PIN Pengawas"
+          inputmode="numeric"
+          class="w-full px-4 py-3 rounded-xl bg-slate-900 border border-slate-600 text-white text-center text-base tracking-widest focus:outline-none focus:border-emerald-400"
+        />
+        <button
+          id="btnUnlock"
+          class="w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-bold text-sm shadow-lg transition cursor-pointer"
+        >
+          Matikan Alarm & Lanjutkan
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =======================================================================
+       5. LAYAR UJIAN SELESAI / WAKTU HABIS (RINGKASAN)
+       ======================================================================= -->
+  <div id="timeUpScreen" class="hidden fixed inset-0 z-50 bg-slate-950 flex-col items-center justify-center p-6 text-center">
+    <div class="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-6 sm:p-8 shadow-2xl">
+      <div class="w-14 h-14 rounded-full bg-emerald-500/15 border border-emerald-500/40 flex items-center justify-center mx-auto mb-4 text-emerald-400">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-7 h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+        </svg>
+      </div>
+      <h2 id="endScreenTitle" class="text-xl sm:text-2xl font-bold text-white mb-2">Sesi Ujian Selesai</h2>
+      <p id="endScreenDesc" class="text-xs sm:text-sm text-slate-400 leading-relaxed mb-5">
+        Mode penguncian dan sensor alarm telah dinonaktifkan. Anda sekarang dapat menutup halaman browser ini dengan aman.
+      </p>
+      <div class="bg-slate-950 border border-slate-800 rounded-xl p-3.5 text-xs text-slate-300 space-y-1.5 mb-6">
+        <div class="flex justify-between">
+          <span class="text-slate-500">Tanggal:</span>
+          <span id="summaryDate" class="font-semibold">-</span>
+        </div>
+        <div class="flex justify-between">
+          <span class="text-slate-500">Total Pelanggaran Tercatat:</span>
+          <span id="summaryViolations" class="font-bold text-red-400">0</span>
+        </div>
+      </div>
+      <button
+        id="btnExitReset"
+        class="w-full py-3.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-sm transition cursor-pointer"
+      >
+        Kembali ke Halaman Awal
+      </button>
+    </div>
+  </div>
+
+  <!-- =======================================================================
+       LOGIKA KEAMANAN & AUDIO ALARM (WEB AUDIO API)
+       ======================================================================= -->
+  <script>
+    // PIN Pengawas disamarkan dalam format Base64 (nilai asli: "1234")
+    // Untuk mengubah PIN, ganti dengan hasil btoa("PIN_BARU_ANDA")
+    const _0xPIN = "MTIzNA==";
+
+    // Referensi Elemen DOM
+    const setupScreen = document.getElementById("setupScreen");
+    const examScreen = document.getElementById("examScreen");
+    const examDateInput = document.getElementById("examDateInput");
+    const examDateBadge = document.getElementById("examDateBadge");
+    const formUrlInput = document.getElementById("formUrlInput");
+    const durationInput = document.getElementById("durationInput");
+    const endTimeInput = document.getElementById("endTimeInput");
+    const setupMessage = document.getElementById("setupMessage");
+    const btnStartExam = document.getElementById("btnStartExam");
+    const gformFrame = document.getElementById("gformFrame");
+    const timerDisplay = document.getElementById("timerDisplay");
+    const violationText = document.getElementById("violationText");
+    const btnOpenExitModal = document.getElementById("btnOpenExitModal");
+    const exitModal = document.getElementById("exitModal");
+    const exitPinInput = document.getElementById("exitPinInput");
+    const exitPinError = document.getElementById("exitPinError");
+    const btnCancelExit = document.getElementById("btnCancelExit");
+    const btnConfirmExit = document.getElementById("btnConfirmExit");
+    const alarmOverlay = document.getElementById("alarmOverlay");
+    const alarmMsg = document.getElementById("alarmMsg");
+    const pinInput = document.getElementById("pinInput");
+    const pinErrorMsg = document.getElementById("pinErrorMsg");
+    const btnUnlock = document.getElementById("btnUnlock");
+    const timeUpScreen = document.getElementById("timeUpScreen");
+    const endScreenTitle = document.getElementById("endScreenTitle");
+    const endScreenDesc = document.getElementById("endScreenDesc");
+    const summaryDate = document.getElementById("summaryDate");
+    const summaryViolations = document.getElementById("summaryViolations");
+    const btnExitReset = document.getElementById("btnExitReset");
+
+    // Status Aplikasi & Audio
+    let audioCtx = null;
+    let osc = null;
+    let sirenInterval = null;
+    let countdownInterval = null;
+    let remainingSeconds = 0;
+    let selectedDateFormatted = "";
+    let isExamActive = false;
+    let isAlarmOn = false;
+    let violations = 0;
+
+    /**
+     * Memformat string tanggal YYYY-MM-DD ke format Bahasa Indonesia
+     */
+    function formatIndonesianDate(dateStr) {
+      if (!dateStr) return "-";
+      const [year, month, day] = dateStr.split("-").map(Number);
+      const dateObj = new Date(year, month - 1, day);
+      return dateObj.toLocaleDateString("id-ID", {
+        weekday: "long",
+        day: "numeric",
+        month: "long",
+        year: "numeric"
+      });
+    }
+
+    // Set nilai default input tanggal ke hari ini (YYYY-MM-DD lokal)
+    (function setDefaultTodayDate() {
+      const now = new Date();
+      const yyyy = now.getFullYear();
+      const mm = String(now.getMonth() + 1).padStart(2, "0");
+      const dd = String(now.getDate()).padStart(2, "0");
+      examDateInput.value = `${yyyy}-${mm}-${dd}`;
+    })();
+
+    // Sinkronisasi otomatis: jika durasi menit diubah, kosongkan jam selesai agar tidak bentrok
+    durationInput.addEventListener("input", () => {
+      if (durationInput.value) {
+        endTimeInput.value = "";
+      }
+    });
+
+    // Jika jam selesai diisi, hitung perkiraan durasi menit secara otomatis untuk referensi
+    endTimeInput.addEventListener("input", () => {
+      if (endTimeInput.value && examDateInput.value) {
+        const target = new Date(`${examDateInput.value}T${endTimeInput.value}:00`);
+        const diffMins = Math.ceil((target.getTime() - Date.now()) / 60000);
+        if (diffMins > 0) {
+          durationInput.value = diffMins;
+        }
+      }
+    });
+
+    /**
+     * Format detik menjadi JJ:MM:DD
+     */
+    function formatTime(totalSec) {
+      const hrs = Math.floor(totalSec / 3600);
+      const mins = Math.floor((totalSec % 3600) / 60);
+      const secs = totalSec % 60;
+      return [hrs, mins, secs].map(v => String(v).padStart(2, "0")).join(":");
+    }
+
+    /**
+     * Mengakhiri sesi ujian (baik karena waktu habis maupun keluar resmi via PIN)
+     */
+    function finishExamSession(reasonType) {
+      isExamActive = false;
+      clearInterval(countdownInterval);
+      countdownInterval = null;
+      stopAlarm();
+
+      exitModal.classList.add("hidden");
+      exitModal.classList.remove("flex");
+
+      // Kosongkan frame soal agar tidak bisa diakses lagi
+      gformFrame.src = "about:blank";
+
+      // Keluar dari mode layar penuh jika sedang aktif
+      if (document.fullscreenElement && document.exitFullscreen) {
+        document.exitFullscreen().catch(() => {});
+      }
+
+      if (reasonType === "timeout") {
+        endScreenTitle.textContent = "Waktu Ujian Telah Habis";
+        endScreenDesc.textContent = "Sesi ujian otomatis ditutup dan mode penguncian telah dinonaktifkan. Pastikan jawaban Anda sudah terkirim sebelum waktu berakhir.";
+      } else {
+        endScreenTitle.textContent = "Ujian Selesai & Terkunci Aman";
+        endScreenDesc.textContent = "Anda telah keluar dari mode ujian dengan izin pengawas. Sensor alarm kini sudah dimatikan dan Anda boleh menutup browser.";
+      }
+
+      summaryDate.textContent = selectedDateFormatted;
+      summaryViolations.textContent = violations;
+
+      examScreen.classList.add("hidden");
+      examScreen.classList.remove("flex");
+      timeUpScreen.classList.remove("hidden");
+      timeUpScreen.classList.add("flex");
+    }
+
+    /**
+     * Memulai hitung mundur durasi ujian (dalam satuan detik)
+     */
+    function startExamTimer(totalSeconds) {
+      remainingSeconds = totalSeconds;
+      timerDisplay.textContent = formatTime(remainingSeconds);
+      timerDisplay.classList.remove("bg-amber-500/20", "text-amber-300", "border-amber-500/40", "animate-pulse");
+      timerDisplay.classList.add("bg-sky-500/15", "text-sky-300", "border-sky-500/30");
+
+      if (countdownInterval) clearInterval(countdownInterval);
+
+      countdownInterval = setInterval(() => {
+        remainingSeconds--;
+        if (remainingSeconds <= 0) {
+          timerDisplay.textContent = "00:00:00";
+          finishExamSession("timeout");
+          return;
+        }
+
+        timerDisplay.textContent = formatTime(remainingSeconds);
+
+        // Peringatan visual jika sisa waktu kurang dari 5 menit (300 detik)
+        if (remainingSeconds <= 300) {
+          timerDisplay.classList.remove("bg-sky-500/15", "text-sky-300", "border-sky-500/30");
+          timerDisplay.classList.add("bg-amber-500/20", "text-amber-300", "border-amber-500/40", "animate-pulse");
+        }
+      }, 1000);
+    }
+
+    /**
+     * Menampilkan pesan validasi pada layar awal tanpa menggunakan alert()
+     */
+    function showSetupError(text) {
+      setupMessage.textContent = text;
+      setupMessage.classList.remove("hidden");
+    }
+
+    /**
+     * Mengubah tautan Google Forms standar menjadi format ?embedded=true
+     * agar dapat dimuat dengan lancar di dalam iframe.
+     */
+    function formatGoogleFormUrl(rawUrl) {
+      let cleanUrl = rawUrl.trim();
+      if (!cleanUrl.startsWith("http://") && !cleanUrl.startsWith("https://")) {
+        cleanUrl = "https://" + cleanUrl;
+      }
+      const urlObj = new URL(cleanUrl);
+      if (!urlObj.searchParams.has("embedded")) {
+        urlObj.searchParams.set("embedded", "true");
+      }
+      return urlObj.toString();
+    }
+
+    /**
+     * Menginisialisasi Web Audio API saat pengguna menekan tombol mulai
+     */
+    function initAudio() {
+      if (!audioCtx) {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AudioContext();
+      }
+      if (audioCtx.state === "suspended") {
+        audioCtx.resume();
+      }
+    }
+
+    /**
+     * Membunyikan sirine alarm, menggetarkan perangkat, dan menampilkan layar peringatan
+     */
+    function triggerAlarm(reason) {
+      if (!isExamActive) return;
+
+      // Tutup modal keluar jika sedang terbuka saat pelanggaran terjadi
+      exitModal.classList.add("hidden");
+      exitModal.classList.remove("flex");
+
+      if (!isAlarmOn) {
+        violations++;
+        violationText.textContent = `Pelanggaran: ${violations}`;
+      }
+
+      isAlarmOn = true;
+      alarmMsg.textContent = reason;
+      pinErrorMsg.classList.add("hidden");
+      alarmOverlay.classList.remove("hidden");
+      alarmOverlay.classList.add("flex");
+
+      // Aktifkan getar HP jika didukung browser
+      if (navigator.vibrate) {
+        navigator.vibrate([600, 200, 600, 200, 900]);
+      }
+
+      if (osc) return; // Hindari menumpuk oscillator jika sirine sudah menyala
+
+      try {
+        initAudio();
+        osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "sawtooth";
+        gain.gain.value = 0.8; // Volume tinggi
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+
+        // Pola frekuensi sirine naik-turun
+        let highTone = true;
+        sirenInterval = setInterval(() => {
+          if (!osc) return;
+          osc.frequency.setValueAtTime(highTone ? 980 : 520, audioCtx.currentTime);
+          highTone = !highTone;
+        }, 200);
+      } catch (e) {
+        console.warn("Gagal memulai audio sirine:", e);
+      }
+    }
+
+    /**
+     * Menghentikan suara sirine, getaran, dan menutup layar peringatan
+     */
+    function stopAlarm() {
+      isAlarmOn = false;
+      alarmOverlay.classList.add("hidden");
+      alarmOverlay.classList.remove("flex");
+      pinErrorMsg.classList.add("hidden");
+      pinInput.value = "";
+
+      if (sirenInterval) {
+        clearInterval(sirenInterval);
+        sirenInterval = null;
+      }
+      if (osc) {
+        try {
+          osc.stop();
+          osc.disconnect();
+        } catch (_) {}
+        osc = null;
+      }
+      if (navigator.vibrate) {
+        navigator.vibrate(0);
+      }
+    }
+
+    // Event: Klik tombol Mulai Ujian
+    btnStartExam.addEventListener("click", () => {
+      setupMessage.classList.add("hidden");
+      const raw = formUrlInput.value.trim();
+      const dateVal = examDateInput.value;
+      const endTimeVal = endTimeInput.value;
+      const durationMinutes = parseInt(durationInput.value, 10);
+
+      if (!raw) {
+        showSetupError("Masukkan link Google Forms terlebih dahulu!");
+        return;
+      }
+
+      if (!dateVal) {
+        showSetupError("Pilih tanggal ujian terlebih dahulu!");
+        return;
+      }
+
+      let totalSeconds = 0;
+
+      // Jika Jam Selesai diisi, hitung sisa detik menuju tanggal & jam selesai tersebut
+      if (endTimeVal) {
+        const targetEnd = new Date(`${dateVal}T${endTimeVal}:00`);
+        const diffSec = Math.floor((targetEnd.getTime() - Date.now()) / 1000);
+        if (diffSec <= 0) {
+          showSetupError("Tanggal dan jam selesai sudah terlewat! Periksa kembali jadwalnya.");
+          return;
+        }
+        totalSeconds = diffSec;
+      } else {
+        // Jika menggunakan Durasi (Menit)
+        if (isNaN(durationMinutes) || durationMinutes < 1) {
+          showSetupError("Masukkan durasi waktu ujian minimal 1 menit atau isi Jam Selesai!");
+          return;
+        }
+        totalSeconds = durationMinutes * 60;
+      }
+
+      try {
+        const embedUrl = formatGoogleFormUrl(raw);
+        initAudio();
+
+        // Masuk ke mode layar penuh jika browser mengizinkan
+        if (document.documentElement.requestFullscreen) {
+          document.documentElement.requestFullscreen().catch(() => {});
+        }
+
+        selectedDateFormatted = formatIndonesianDate(dateVal);
+        examDateBadge.textContent = selectedDateFormatted;
+
+        violations = 0;
+        violationText.textContent = "Pelanggaran: 0";
+        gformFrame.src = embedUrl;
+        setupScreen.classList.add("hidden");
+        examScreen.classList.remove("hidden");
+        examScreen.classList.add("flex");
+
+        // Mulai hitung mundur waktu ujian
+        startExamTimer(totalSeconds);
+
+        // Jeda 1.5 detik agar transisi layar penuh awal tidak memicu alarm
+        setTimeout(() => {
+          isExamActive = true;
+        }, 1500);
+      } catch (err) {
+        showSetupError("Link Google Forms tidak valid. Pastikan format URL benar.");
+      }
+    });
+
+    // Event: Buka Modal Keluar Ujian (Tombol Selesai di bar atas)
+    btnOpenExitModal.addEventListener("click", () => {
+      exitPinError.classList.add("hidden");
+      exitPinInput.value = "";
+      exitModal.classList.remove("hidden");
+      exitModal.classList.add("flex");
+      exitPinInput.focus();
+    });
+
+    // Event: Batal Keluar Ujian
+    btnCancelExit.addEventListener("click", () => {
+      exitModal.classList.add("hidden");
+      exitModal.classList.remove("flex");
+    });
+
+    // Event: Konfirmasi Keluar Ujian dengan PIN Pengawas
+    btnConfirmExit.addEventListener("click", () => {
+      if (btoa(exitPinInput.value.trim()) === _0xPIN) {
+        finishExamSession("manual");
+      } else {
+        exitPinError.classList.remove("hidden");
+        exitPinInput.value = "";
+        exitPinInput.focus();
+      }
+    });
+
+    exitPinInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        btnConfirmExit.click();
+      }
+    });
+
+    // Event: Tombol kembali ke halaman awal setelah selesai/waktu habis
+    btnExitReset.addEventListener("click", () => {
+      timeUpScreen.classList.add("hidden");
+      timeUpScreen.classList.remove("flex");
+      setupScreen.classList.remove("hidden");
+    });
+
+    // Sensor 1: Deteksi pindah tab, minimize browser, atau tekan tombol Home HP
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden && isExamActive) {
+        triggerAlarm("Anda berpindah tab atau keluar dari halaman browser!");
+      }
+    });
+
+    // Sensor 2: Deteksi kehilangan fokus jendela (split screen / tarik panel notifikasi)
+    window.addEventListener("blur", () => {
+      setTimeout(() => {
+        if (document.activeElement !== gformFrame && isExamActive) {
+          triggerAlarm("Fokus halaman ujian terputus (terdeteksi membuka aplikasi/layar lain)!");
+        }
+      }, 100);
+    });
+
+    // Event: Buka kunci alarm menggunakan PIN Pengawas
+    btnUnlock.addEventListener("click", () => {
+      if (btoa(pinInput.value.trim()) === _0xPIN) {
+        stopAlarm();
+      } else {
+        pinErrorMsg.classList.remove("hidden");
+        pinInput.value = "";
+        pinInput.focus();
+      }
+    });
+
+    // Izinkan tekan Enter pada kolom PIN
+    pinInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        btnUnlock.click();
+      }
+    });
+  </script>
+</body>
+</html>
+
+```
